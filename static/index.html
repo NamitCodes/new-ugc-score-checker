@@ -1,0 +1,56 @@
+<html lang="en"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>UGC-NET Score Checker</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--line:#26364b;--muted:#9aabc0;--text:#eef4fb;--accent:#f4a340;--green:#54d6a0;--red:#ff7777}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#1b2d46 0,transparent 42%),var(--bg);color:var(--text);font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+    .wrap{width:min(760px,calc(100% - 32px));margin:0 auto;padding:72px 0 48px}.eyebrow{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+    h1{font-size:clamp(34px,7vw,54px);line-height:1.05;letter-spacing:-.045em;margin:14px 0}.lead{color:var(--muted);max-width:590px;margin:0 0 30px}
+    .panel{background:linear-gradient(145deg,rgba(21,34,53,.98),rgba(15,25,40,.98));border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:0 24px 70px #0005}
+    label{display:block;font-size:13px;font-weight:700;margin-bottom:9px}.inputrow{display:flex;gap:10px}input{min-width:0;flex:1;background:#0b1422;border:1px solid #34475f;border-radius:11px;padding:15px;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #f4a34022}
+    button{border:0;border-radius:11px;background:var(--accent);color:#1c2430;font-weight:850;padding:0 22px;font:inherit;cursor:pointer}button:disabled{opacity:.6;cursor:wait}.hint{font-size:12px;color:var(--muted);margin:11px 0 0}.error{color:#ff9a9a;margin-top:14px;font-size:14px}.hidden{display:none!important}
+    .result{margin-top:18px}.scoretop{display:flex;justify-content:space-between;align-items:end;gap:16px}.score{font-size:56px;line-height:1;font-weight:850;letter-spacing:-.06em}.score small{font-size:18px;color:var(--muted);letter-spacing:0;font-weight:600}.percent{color:var(--green);font-weight:800}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:24px}.stat{padding:16px;background:#0c1726;border:1px solid var(--line);border-radius:13px}.stat b{display:block;font-size:27px}.stat span{color:var(--muted);font-size:12px}.correct b{color:var(--green)}.wrong b{color:var(--red)}
+    .note{color:var(--muted);font-size:12px;margin:18px 0 0}.footer{color:#71839a;font-size:12px;margin-top:24px}.spinner{display:inline-block;width:14px;height:14px;border:2px solid #27364a;border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:7px}@keyframes spin{to{transform:rotate(360deg)}}
+    @media(max-width:560px){.wrap{padding-top:42px}.panel{padding:19px}.inputrow{flex-direction:column}button{padding:14px}.score{font-size:48px}.stats{gap:7px}.stat{padding:12px 10px}.stat b{font-size:23px}}
+  </style>
+</head>
+<body><main class="wrap">
+  <div class="eyebrow">UGC-NET · December 2026</div>
+  <h1>Check your score.</h1>
+  <p class="lead">Paste your Digialm candidate response-sheet URL. We’ll match your chosen options against the embedded Psychology answer key and calculate your estimated marks.</p>
+  <section class="panel">
+    <form id="form">
+      <label for="url">Candidate response-sheet URL</label>
+      <div class="inputrow"><input id="url" type="url" required="" placeholder="https://cdn3.digialm.com/.../AssessmentQPHTMLMode1/...html" autocomplete="url"><button id="submit" type="submit">Calculate score&nbsp; →</button></div>
+      <p class="hint">Use the full candidate response HTML URL from Digialm. The page must be publicly accessible.</p>
+    </form>
+    <div id="error" class="error hidden" role="alert"></div>
+    <div id="loading" class="hint hidden"><span class="spinner"></span>Fetching and checking your response sheet…</div>
+    <div id="result" class="result hidden" aria-live="polite">
+      <div class="scoretop"><div><div class="hint" id="exam"></div><div class="score"><span id="marks">—</span> <small>/ <span id="max">—</span></small></div></div><div class="percent" id="percentage"></div></div>
+      <div class="stats"><div class="stat correct"><b id="correct">—</b><span>Correct</span></div><div class="stat wrong"><b id="incorrect">—</b><span>Incorrect</span></div><div class="stat"><b id="unattempted">—</b><span>Unattempted</span></div></div>
+      <p class="note" id="scheme"></p><p class="note" id="note"></p>
+    </div>
+  </section>
+  <p class="footer">Your URL is used only to retrieve and parse the response sheet for this calculation. This tool does not ask for your Digialm login or password. Estimated result only; NTA’s final answer key and result are authoritative.</p>
+</main>
+<script>
+const form=document.querySelector('#form'), input=document.querySelector('#url'), button=document.querySelector('#submit');
+const errorBox=document.querySelector('#error'), loading=document.querySelector('#loading'), result=document.querySelector('#result');
+form.addEventListener('submit',async e=>{
+  e.preventDefault(); errorBox.classList.add('hidden'); result.classList.add('hidden'); loading.classList.remove('hidden'); button.disabled=true; button.textContent='Checking…';
+  try{
+    const response=await fetch('/api/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:input.value.trim()})});
+    const data=await response.json(); if(!response.ok) throw new Error(data.detail||'Something went wrong.');
+    document.querySelector('#exam').textContent=data.exam;
+    document.querySelector('#marks').textContent=data.marks; document.querySelector('#max').textContent=data.maximum_marks;
+    document.querySelector('#percentage').textContent=data.percentage+'%';
+    document.querySelector('#correct').textContent=data.correct; document.querySelector('#incorrect').textContent=data.incorrect; document.querySelector('#unattempted').textContent=data.unattempted;
+    document.querySelector('#scheme').textContent=`${data.marking_scheme} · ${data.matched_questions}/${data.total_questions} questions matched.`;
+    document.querySelector('#note').textContent=data.note; result.classList.remove('hidden');
+  }catch(err){errorBox.textContent=err.message;errorBox.classList.remove('hidden');}
+  finally{loading.classList.add('hidden');button.disabled=false;button.textContent='Calculate score →';}
+});
+</script>
+</body></html>
